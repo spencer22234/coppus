@@ -1,6 +1,6 @@
 {
   "name": "coppus-gambling-site",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "scripts": {
     "build": "next build",
@@ -43,9 +43,10 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "1.1.1",
+    "cors": "2.8.6",
     "embla-carousel-react": "8.6.0",
+    "express": "5.2.1",
     "framer-motion": "latest",
-    "https-proxy-agent": "7.0.6",
     "input-otp": "1.4.2",
     "lucide-react": "^0.454.0",
     "luxon": "^3.4.4",
