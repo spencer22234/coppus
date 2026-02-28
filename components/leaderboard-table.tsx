@@ -1,60 +1,79 @@
 "use client"
 
-import { motion } from "framer-motion"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import type { LeaderRow } from "@/lib/api"
+import { AnimateOnScroll } from "./animate-on-scroll"
+import { useLeaderboard } from "@/hooks/use-leaderboard"
 
-interface LeaderboardTableProps {
-  leaders: LeaderRow[]
-  startRank: number
-}
+export function LeaderboardTable() {
+  const { leaderboard, isLoading } = useLeaderboard()
 
-export function LeaderboardTable({ leaders, startRank }: LeaderboardTableProps) {
-  if (leaders.length === 0) {
+  // Get ranks 4-10
+  const tableData = leaderboard.slice(3, 10)
+
+  const formatWagered = (wagered: number) => {
+    if (wagered >= 1000000) {
+      return `${(wagered / 1000000).toFixed(2)}M`
+    }
+    if (wagered >= 1000) {
+      return `${(wagered / 1000).toFixed(2)}K`
+    }
+    return wagered.toFixed(2)
+  }
+
+  if (isLoading) {
     return (
-      <div className="text-center py-12">
-        <p className="text-muted-foreground">No additional entries yet</p>
+      <div className="max-w-2xl mx-auto py-10">
+        <div className="animate-pulse text-center text-muted-foreground">Loading...</div>
       </div>
     )
   }
 
+  if (tableData.length === 0) {
+    return null
+  }
+
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: 0.4 }}
-      className="bg-card/50 backdrop-blur-sm border border-primary/20 rounded-lg overflow-hidden"
-    >
-      <div className="overflow-x-auto">
-        <Table>
-          <TableHeader>
-            <TableRow className="border-primary/20 hover:bg-transparent">
-              <TableHead className="text-primary font-bold">Rank</TableHead>
-              <TableHead className="text-primary font-bold">Username</TableHead>
-              <TableHead className="text-primary font-bold text-right">Wagered</TableHead>
-              <TableHead className="text-primary font-bold text-right">Weighted</TableHead>
-              <TableHead className="text-primary font-bold text-right">Date</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {leaders.map((leader, idx) => (
-              <TableRow key={idx} className="border-primary/10 hover:bg-primary/5 transition-colors">
-                <TableCell className="font-bold text-foreground">#{startRank + idx}</TableCell>
-                <TableCell className="font-medium text-foreground">{leader.username}</TableCell>
-                <TableCell className="text-right text-primary font-semibold">
-                  ${leader.wagered.toLocaleString()}
-                </TableCell>
-                <TableCell className="text-right text-muted-foreground">
-                  ${leader.weightedWager.toLocaleString()}
-                </TableCell>
-                <TableCell className="text-right text-muted-foreground text-sm">
-                  {new Date(leader.date).toLocaleDateString()}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+    <AnimateOnScroll delay={200}>
+      <div className="max-w-2xl mx-auto">
+        <div className="bg-[#0f0f1a]/80 border border-white/5 rounded-2xl overflow-hidden backdrop-blur-sm">
+          <div className="overflow-x-auto">
+            <table className="w-full">
+              <thead>
+                <tr className="border-b border-white/5">
+                  <th className="px-3 sm:px-6 py-3 sm:py-4 text-left text-[10px] sm:text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                    Rank
+                  </th>
+                  <th className="px-3 sm:px-6 py-3 sm:py-4 text-left text-[10px] sm:text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                    Player
+                  </th>
+                  <th className="px-3 sm:px-6 py-3 sm:py-4 text-right text-[10px] sm:text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                    Wagered
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {tableData.map((player) => (
+                  <tr
+                    key={player.rank}
+                    className="border-b border-white/5 last:border-0 transition-colors hover:bg-white/[0.02]"
+                  >
+                    <td className="px-3 sm:px-6 py-3 sm:py-4">
+                      <span className="text-muted-foreground font-mono text-xs sm:text-sm">{player.rank}</span>
+                    </td>
+                    <td className="px-3 sm:px-6 py-3 sm:py-4">
+                      <span className="text-white/80 font-medium text-xs sm:text-sm">{player.username}</span>
+                    </td>
+                    <td className="px-3 sm:px-6 py-3 sm:py-4 text-right">
+                      <span className="font-mono text-white/60 text-xs sm:text-sm">
+                        ${formatWagered(player.wagered)}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
       </div>
-    </motion.div>
+    </AnimateOnScroll>
   )
 }

@@ -1,417 +1,383 @@
 "use client"
 
-import { useState, useEffect } from "react"
-import { motion } from "framer-motion"
-import { Navbar } from "@/components/navbar"
+import { Header } from "@/components/header"
 import { Footer } from "@/components/footer"
-import { AnimatedBackground } from "@/components/animated-background"
-import { CounterAnimation } from "@/components/counter-animation"
-import { Countdown } from "@/components/countdown"
-import { Card } from "@/components/ui/card"
-import { PodiumBox } from "@/components/podium-box"
-import { Trophy, Crown, AlertCircle } from "lucide-react"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { TypoBackground } from "@/components/typo-background"
+import Image from "next/image"
+import { useEffect, useState, useCallback, useRef } from "react"
+import { ChevronRight, ChevronDown, Copy, Check, Info, X } from "lucide-react"
 
 interface LeaderboardEntry {
   rank: number
   username: string
-  avatar?: string
   wagered: number
-  tickets: number
+  prize: number
 }
 
-const formatWager = (amount: number): string => {
-  return amount.toLocaleString("en-US", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })
+// Format as $x,xxx (no decimals for prizes)
+function formatMoney(n: number): string {
+  return `$${n.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`
+}
+
+// Format wagered as $x,xxx.xx
+function formatWager(n: number): string {
+  return `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+}
+
+/* ── Rules Modal ── */
+function RulesModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
+  if (!isOpen) return null
+
+  const rules = [
+    { rtp: "Games with RTP of 98% or lower", rate: "100%", color: "#3EC1F3", desc: "100% of wagered amount will count towards leaderboard" },
+    { rtp: "Games with RTP above 98%", rate: "50%", color: "#FFD700", desc: "50% of wagered amount will count towards leaderboard" },
+    { rtp: "Games with RTP of 99% or higher", rate: "10%", color: "#E5484D", desc: "10% of wagered amount will count towards leaderboard" },
+  ]
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" onClick={onClose}>
+      <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
+      <div
+        className="relative w-full max-w-lg rounded-2xl p-6"
+        style={{ background: "#0B1620", border: "1px solid rgba(62,193,243,0.2)" }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <button type="button" onClick={onClose} className="absolute top-4 right-4 p-2 rounded-lg text-muted-foreground hover:text-foreground transition-colors">
+          <X className="w-5 h-5" />
+        </button>
+
+        <h2 className="text-xl font-bold text-foreground mb-2">Leaderboard Rules</h2>
+        <p className="text-sm text-muted-foreground mb-5">Game wagering contribution rates based on RTP percentage</p>
+
+        <div className="space-y-3">
+          {rules.map((rule, i) => (
+            <div key={i} className="rounded-xl p-4" style={{ background: "rgba(15,25,40,0.6)", border: "1px solid rgba(62,193,243,0.1)" }}>
+              <div className="flex items-center justify-between mb-1">
+                <span className="font-semibold text-sm" style={{ color: rule.color }}>{rule.rtp}</span>
+                <span className="font-bold" style={{ color: rule.color }}>{rule.rate}</span>
+              </div>
+              <p className="text-xs text-muted-foreground">{rule.desc}</p>
+            </div>
+          ))}
+        </div>
+
+        <p className="text-xs text-muted-foreground text-center mt-5 opacity-70">
+          RTP (Return to Player) percentages determine how much of your wagers contribute to leaderboard rankings
+        </p>
+      </div>
+    </div>
+  )
+}
+
+/* ── Countdown Timer ── */
+function CountdownTimer() {
+  const [time, setTime] = useState({ days: 0, hours: 0, minutes: 0, seconds: 0 })
+
+  useEffect(() => {
+    const tick = () => {
+      const now = new Date()
+      // End date: March 31st 2026, 23:59:59
+      const endDate = new Date(2026, 2, 31, 23, 59, 59)
+      const diff = Math.max(0, endDate.getTime() - now.getTime())
+      setTime({
+        days: Math.floor(diff / 86400000),
+        hours: Math.floor((diff % 86400000) / 3600000),
+        minutes: Math.floor((diff % 3600000) / 60000),
+        seconds: Math.floor((diff % 60000) / 1000),
+      })
+    }
+    tick()
+    const id = setInterval(tick, 1000)
+    return () => clearInterval(id)
+  }, [])
+
+  return (
+    <div className="flex items-center gap-0.5 text-base md:text-lg font-bold tabular-nums">
+      <span className="text-foreground">{String(time.days).padStart(2, "0")}</span>
+      <span className="text-muted-foreground/50 text-xs">D</span>
+      <span className="text-muted-foreground/30 mx-0.5 md:mx-1">:</span>
+      <span className="text-foreground">{String(time.hours).padStart(2, "0")}</span>
+      <span className="text-muted-foreground/50 text-xs">H</span>
+      <span className="text-muted-foreground/30 mx-0.5 md:mx-1">:</span>
+      <span className="text-foreground">{String(time.minutes).padStart(2, "0")}</span>
+      <span className="text-muted-foreground/50 text-xs">M</span>
+      <span className="text-muted-foreground/30 mx-0.5 md:mx-1">:</span>
+      <span className="text-foreground">{String(time.seconds).padStart(2, "0")}</span>
+      <span className="text-muted-foreground/50 text-xs">S</span>
+    </div>
+  )
 }
 
 export default function LeaderboardPage() {
-  const [shockLeaderboard, setShockLeaderboard] = useState<LeaderboardEntry[]>([])
-  const [packdrawLeaderboard, setPackdrawLeaderboard] = useState<LeaderboardEntry[]>([])
-  const [packrushLeaderboard, setPackrushLeaderboard] = useState<LeaderboardEntry[]>([])
-  const [upgraderLeaderboard, setUpgraderLeaderboard] = useState<LeaderboardEntry[]>([])
+  const [period, setPeriod] = useState<"current" | "last">("current")
+  const [entries, setEntries] = useState<LeaderboardEntry[]>([])
   const [loading, setLoading] = useState(true)
-  const [activeTab, setActiveTab] = useState("shock")
+  const [error, setError] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const [showRules, setShowRules] = useState(false)
+  const [showAll, setShowAll] = useState(false)
+  const refreshRef = useRef<NodeJS.Timeout | null>(null)
+
+  const fetchData = useCallback(async () => {
+    setLoading(true)
+    setError(false)
+    try {
+      const res = await fetch(`/api/leaderboard?period=${period}`)
+      if (!res.ok) throw new Error("Failed")
+      const data = await res.json()
+      setEntries(data.entries || [])
+    } catch {
+      setError(true)
+      setEntries([])
+    } finally {
+      setLoading(false)
+    }
+  }, [period])
 
   useEffect(() => {
-    const fetchLeaderboards = async () => {
-      try {
-        const shockResponse = await fetch("/api/leaderboard")
-        const shockData = await shockResponse.json()
-
-        if (shockData.success) {
-          setShockLeaderboard(shockData.leaderboard)
-        }
-
-        const packdrawResponse = await fetch("/api/packdraw-leaderboard")
-        const packdrawData = await packdrawResponse.json()
-
-        if (packdrawData.success) {
-          setPackdrawLeaderboard(packdrawData.leaderboard)
-        }
-
-        const packrushResponse = await fetch("/api/packrush-leaderboard")
-        const packrushData = await packrushResponse.json()
-
-        if (packrushData.success) {
-          setPackrushLeaderboard(packrushData.leaderboard)
-        }
-
-        const upgraderResponse = await fetch("/api/upgrader-leaderboard")
-        const upgraderData = await upgraderResponse.json()
-
-        if (upgraderData.success) {
-          setUpgraderLeaderboard(upgraderData.leaderboard)
-        }
-      } catch (error) {
-        console.error("Failed to fetch leaderboards:", error)
-      } finally {
-        setLoading(false)
-      }
+    fetchData()
+    refreshRef.current = setInterval(fetchData, 60_000)
+    return () => {
+      if (refreshRef.current) clearInterval(refreshRef.current)
     }
+  }, [fetchData])
 
-    fetchLeaderboards()
-    const interval = setInterval(fetchLeaderboards, 30000)
+  useEffect(() => {
+    setShowAll(false)
+  }, [period])
 
-    return () => clearInterval(interval)
-  }, [])
-
-  const currentLeaderboard = activeTab === "shock" ? shockLeaderboard : activeTab === "packdraw" ? packdrawLeaderboard : activeTab === "packrush" ? packrushLeaderboard : upgraderLeaderboard
-  const prizePool = activeTab === "shock" ? 2000 : 1000
-  const endDate = activeTab === "shock" ? "2026-02-19T17:00:00.000Z" : activeTab === "packdraw" ? "2026-02-12T17:00:00.000Z" : activeTab === "packrush" ? "2026-02-23T17:00:00.000Z" : "2026-03-01T17:00:00.000Z"
-  const startDateDisplay = activeTab === "shock" ? "January 16, 2026" : activeTab === "packdraw" ? "January 10, 2026" : activeTab === "packrush" ? "January 20, 2026" : "January 30, 2026"
-  const endDateDisplay =
-    activeTab === "shock" ? "February 19, 2026 at 12:00 PM EST" : activeTab === "packdraw" ? "February 12, 2026 at 12:00 PM EST" : activeTab === "packrush" ? "February 23, 2026 at 12:00 PM EST" : "March 1, 2026 at 12:00 PM EST"
-  const platform = activeTab === "shock" ? "Shock.com" : activeTab === "packdraw" ? "Packdraw.com" : activeTab === "packrush" ? "Packrush.com" : "Upgrader.com"
-
-  const getRankIcon = (rank: number) => {
-    switch (rank) {
-      case 1:
-        return <Crown className="h-5 w-5 md:h-6 md:w-6 text-yellow-400" />
-      case 2:
-        return <Trophy className="h-5 w-5 md:h-6 md:w-6 text-gray-400" />
-      case 3:
-        return <Trophy className="h-5 w-5 md:h-6 md:w-6 text-orange-500" />
-      default:
-        return <span className="text-base md:text-lg font-bold text-muted-foreground">#{rank}</span>
-    }
+  const copyCode = () => {
+    navigator.clipboard.writeText("ONZKI")
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2000)
   }
 
-  const getPrizeAmount = (rank: number): string => {
-    if (activeTab === "shock") {
-      const prizes: { [key: number]: string } = {
-        1: "$1,000",
-        2: "$400",
-        3: "$200",
-        4: "$125",
-        5: "$100",
-        6: "$75",
-        7: "$25",
-        8: "$25",
-        9: "$25",
-        10: "$25",
-      }
-      return prizes[rank] || "-"
-    } else {
-      // Same prizes for both Packdraw and Packrush
-      const prizes: { [key: number]: string } = {
-        1: "$500",
-        2: "$250",
-        3: "$150",
-        4: "$50",
-        5: "$25",
-        6: "$15",
-        7: "$10",
-      }
-      return prizes[rank] || "-"
-    }
-  }
-
-  const top3 = currentLeaderboard.slice(0, 3)
-  const topUser = top3.find((u) => u.rank === 1)
-  const secondUser = top3.find((u) => u.rank === 2)
-  const thirdUser = top3.find((u) => u.rank === 3)
+  const top3 = entries.slice(0, 3)
+  const rest = showAll ? entries.slice(3) : entries.slice(3, 10)
+  const hasMore = entries.length > 10
+  const podiumOrder = top3.length >= 3 ? [top3[1], top3[0], top3[2]] : top3
 
   return (
-    <>
-      <AnimatedBackground />
-      <Navbar />
+    <main className="min-h-screen bg-background relative overflow-hidden">
+      <TypoBackground />
+      <Header />
 
-      <main className="min-h-screen pt-16 md:pt-20">
-        <div className="container mx-auto px-3 md:px-4 py-4 md:py-8 lg:py-12">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6 }}
-            className="space-y-4 md:space-y-6 lg:space-y-8"
-          >
-            <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-              <TabsList className="grid w-full max-w-2xl mx-auto grid-cols-4 mb-6">
-                <TabsTrigger value="shock" className="text-sm md:text-base">
-                  <img src="/images/shock-20banner.png" alt="Shock" className="h-5 md:h-7 lg:h-9 w-auto mx-auto" />
-                </TabsTrigger>
-                <TabsTrigger value="packdraw" className="text-sm md:text-base">
-                  <img
-                    src="/images/image-removebg-preview-20-202026-01.png"
-                    alt="Packdraw"
-                    className="h-5 md:h-7 lg:h-9 w-auto mx-auto"
-                  />
-                </TabsTrigger>
-                <TabsTrigger value="packrush" className="text-sm md:text-base">
-                  <img
-                    src="/images/pack-rush-logo.png"
-                    alt="Packrush"
-                    className="h-5 md:h-7 lg:h-9 w-auto mx-auto"
-                  />
-                </TabsTrigger>
-                <TabsTrigger value="upgrader" className="text-sm md:text-base">
-                  <img
-                    src="/images/upgrader-logo.png"
-                    alt="Upgrader"
-                    className="h-5 md:h-7 lg:h-9 w-auto mx-auto"
-                  />
-                </TabsTrigger>
-              </TabsList>
+      {/* HERO */}
+      <section className="relative pt-16 pb-4 md:pt-24 md:pb-6 overflow-hidden">
+        <div className="container mx-auto px-4 relative z-10 max-w-4xl">
+          <div className="text-center">
+            {/* Stake logo on top */}
+            <div className="mb-3 md:mb-4">
+              <Image src="/images/stake-logo.png" alt="Stake" width={100} height={32} className="h-6 md:h-8 w-auto object-contain invert mx-auto" unoptimized />
+            </div>
 
-              <TabsContent value={activeTab}>
-                <motion.div
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.3 }}
-                  className="space-y-4 md:space-y-6 lg:space-y-8"
+            {/* $2,000 */}
+            <h1 className="text-4xl sm:text-5xl md:text-7xl lg:text-8xl font-black mb-1 leading-none tracking-tight" style={{
+              color: "#FFD54F",
+              textShadow: "0 2px 0 #D4A017, 0 4px 0 #B8860B, 0 6px 15px rgba(0,0,0,0.4)"
+            }}>
+              $2,000
+            </h1>
+
+            {/* Monthly Leaderboard */}
+            <p className="text-lg sm:text-xl md:text-3xl font-bold text-foreground mb-3 tracking-tight uppercase">
+              Monthly <span className="text-[#3EC1F3]">Leaderboard</span>
+            </p>
+
+            {/* x ONZKI */}
+            <div className="flex items-center justify-center gap-2 mb-4">
+              <span className="text-muted-foreground font-bold text-xs">x</span>
+              <Image src="/images/onzki-logo.webp" alt="Onzki" width={28} height={28} className="w-6 h-6 md:w-7 md:h-7 rounded-full" unoptimized />
+              <span className="text-foreground font-bold text-xs md:text-sm">ONZKI</span>
+            </div>
+
+            {/* Timer */}
+            <div className="inline-flex flex-col items-center gap-1 px-4 md:px-6 py-3 md:py-4 rounded-xl mb-4" style={{ background: "rgba(17,28,38,0.8)", border: "1px solid rgba(62,193,243,0.12)" }}>
+              <span className="text-[10px] md:text-xs text-muted-foreground uppercase tracking-wider">Resets In</span>
+              <CountdownTimer />
+            </div>
+
+            {/* Period tabs + Rules */}
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-2 md:gap-3">
+              <div className="inline-flex items-center gap-1 p-1 rounded-xl" style={{ background: "rgba(15,25,40,0.6)", border: "1px solid rgba(62,193,243,0.15)" }}>
+                <button
+                  type="button"
+                  onClick={() => setPeriod("current")}
+                  className={`px-4 md:px-5 py-2 rounded-lg text-xs md:text-sm font-semibold transition-all ${period === "current" ? "text-[#0B1620] font-bold" : "text-muted-foreground hover:text-foreground"}`}
+                  style={period === "current" ? { background: "linear-gradient(180deg, #3EC1F3, #2BA9E0)" } : {}}
                 >
-                  <div className="text-center space-y-2 md:space-y-3 lg:space-y-4 px-3">
-                    <div className="flex justify-center mb-4">
-                      {activeTab === "shock" ? (
-                        <img src="/images/shock-20banner.png" alt="Shock" className="h-16 md:h-20 lg:h-24 w-auto" />
-                      ) : activeTab === "packdraw" ? (
-                        <img
-                          src="/images/image-removebg-preview-20-202026-01.png"
-                          alt="Packdraw"
-                          className="h-16 md:h-20 lg:h-24 w-auto"
-                        />
-                      ) : activeTab === "packrush" ? (
-                        <img
-                          src="/images/pack-rush-logo.png"
-                          alt="Packrush"
-                          className="h-16 md:h-20 lg:h-24 w-auto"
-                        />
-                      ) : (
-                        <img
-                          src="/images/upgrader-logo.png"
-                          alt="Upgrader"
-                          className="h-16 md:h-20 lg:h-24 w-auto"
-                        />
-                      )}
-                    </div>
-                    <h1 className="text-3xl md:text-4xl lg:text-5xl xl:text-6xl font-black text-balance">
-                      <span className="text-primary neon-text">
-                        <CounterAnimation
-                          value={prizePool}
-                          prefix="$"
-                          duration={1.5}
-                          decimals={0}
-                          className="inline-block"
-                        />
-                      </span>{" "}
-                      <span className="text-foreground">Leaderboard</span>
-                    </h1>
-                    <p className="text-sm md:text-base lg:text-xl text-muted-foreground max-w-2xl mx-auto text-pretty">
-                      Compete for massive prizes! Use code <span className="text-primary font-bold">COPPUS</span> on{" "}
-                      {platform} to join.
-                    </p>
-                  </div>
+                  This Month
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPeriod("last")}
+                  className={`px-4 md:px-5 py-2 rounded-lg text-xs md:text-sm font-semibold transition-all ${period === "last" ? "text-[#0B1620] font-bold" : "text-muted-foreground hover:text-foreground"}`}
+                  style={period === "last" ? { background: "linear-gradient(180deg, #3EC1F3, #2BA9E0)" } : {}}
+                >
+                  Last Month
+                </button>
+              </div>
 
-                  <div className="max-w-4xl mx-auto text-center space-y-2 md:space-y-3 lg:space-y-4 px-3">
-                    <h2 className="text-lg md:text-xl lg:text-2xl font-bold text-foreground">Competition Ends In</h2>
-                    <Countdown endDate={endDate} />
-                    <p className="text-xs md:text-sm text-muted-foreground">{endDateDisplay}</p>
-                  </div>
-
-                  <div className="max-w-4xl mx-auto px-3 md:px-4">
-                    <Card className="bg-red-950/30 backdrop-blur-sm border border-red-500/50 p-3 md:p-4 lg:p-6">
-                      <div className="flex gap-2 md:gap-3 lg:gap-4">
-                        <AlertCircle className="h-4 w-4 md:h-5 md:w-5 lg:h-6 lg:w-6 text-red-500 flex-shrink-0 mt-0.5 md:mt-1" />
-                        <div className="space-y-1 md:space-y-2">
-                          <h3 className="text-sm md:text-base lg:text-lg font-bold text-foreground">Important Rules</h3>
-                          <p className="text-xs md:text-sm text-muted-foreground leading-relaxed">
-                            All wagers only count under code <span className="text-primary font-bold">"COPPUS"</span> on{" "}
-                            <span className="text-primary font-bold">{platform}</span>. Wager abuse will be voided and
-                            may result in disqualification.
-                          </p>
-                        </div>
-                      </div>
-                    </Card>
-                  </div>
-
-                  <div className="relative max-w-7xl mx-auto mb-6 md:mb-12 lg:mb-16 px-3 md:px-4">
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6 lg:gap-8 items-end">
-                      <motion.div
-                        initial={{ opacity: 0, y: 50 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.6, delay: 0.1 }}
-                        className="flex justify-center md:mb-12 lg:mb-16"
-                      >
-                        {secondUser && (
-                          <PodiumBox
-                            rank={2}
-                            username={secondUser.username}
-                            avatar={secondUser.avatar}
-                            wagered={secondUser.wagered}
-                            prize={getPrizeAmount(2)}
-                            delay={0.1}
-                          />
-                        )}
-                      </motion.div>
-
-                      <motion.div
-                        initial={{ opacity: 0, y: 50 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.6, delay: 0 }}
-                        className="flex justify-center relative z-10"
-                      >
-                        {topUser && (
-                          <PodiumBox
-                            rank={1}
-                            username={topUser.username}
-                            avatar={topUser.avatar}
-                            wagered={topUser.wagered}
-                            prize={getPrizeAmount(1)}
-                            delay={0}
-                          />
-                        )}
-                      </motion.div>
-
-                      <motion.div
-                        initial={{ opacity: 0, y: 50 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.6, delay: 0.2 }}
-                        className="flex justify-center md:mb-12 lg:mb-16"
-                      >
-                        {thirdUser && (
-                          <PodiumBox
-                            rank={3}
-                            username={thirdUser.username}
-                            avatar={thirdUser.avatar}
-                            wagered={thirdUser.wagered}
-                            prize={getPrizeAmount(3)}
-                            delay={0.2}
-                          />
-                        )}
-                      </motion.div>
-                    </div>
-                  </div>
-
-                  <div className="max-w-4xl mx-auto px-3 md:px-4">
-                    <div className="bg-black/80 backdrop-blur-md border-2 border-primary/40 rounded-xl md:rounded-2xl overflow-hidden shadow-2xl shadow-primary/30">
-                      <div className="p-4 md:p-6 border-b-2 border-primary/30 bg-gradient-to-r from-primary/20 via-primary/10 to-transparent relative overflow-hidden">
-                        <motion.div
-                          className="absolute inset-0 bg-gradient-to-r from-transparent via-primary/20 to-transparent"
-                          animate={{
-                            x: ["-100%", "100%"],
-                          }}
-                          transition={{
-                            duration: 3,
-                            repeat: Number.POSITIVE_INFINITY,
-                            ease: "linear",
-                          }}
-                        />
-                        <h2 className="text-xl md:text-2xl lg:text-3xl font-black text-foreground relative z-10 flex items-center gap-2 md:gap-3">
-                          <Trophy className="h-5 w-5 md:h-6 md:w-6 lg:h-7 lg:w-7 text-primary" />
-                          Top Competitors
-                        </h2>
-                      </div>
-
-                      {loading ? (
-                        <div className="p-6 md:p-8 lg:p-12 text-center">
-                          <div className="inline-block h-6 w-6 md:h-8 md:w-8 animate-spin rounded-full border-4 border-solid border-primary border-r-transparent"></div>
-                          <p className="mt-3 md:mt-4 text-xs md:text-sm lg:text-base text-muted-foreground">
-                            Loading leaderboard...
-                          </p>
-                        </div>
-                      ) : currentLeaderboard.length === 0 ? (
-                        <div className="p-6 md:p-8 lg:p-12 text-center">
-                          <Trophy className="h-8 w-8 md:h-10 md:w-10 lg:h-12 lg:w-12 text-muted-foreground mx-auto mb-3 md:mb-4" />
-                          <p className="text-xs md:text-sm lg:text-base text-muted-foreground">
-                            No competitors yet. Be the first!
-                          </p>
-                        </div>
-                      ) : (
-                        <div className="divide-y divide-primary/20">
-                          {currentLeaderboard.slice(3, 10).map((entry, index) => (
-                            <motion.div
-                              key={entry.username}
-                              initial={{ opacity: 0, x: -20 }}
-                              animate={{ opacity: 1, x: 0 }}
-                              transition={{ duration: 0.4, delay: index * 0.05 }}
-                              className="p-3 md:p-4 lg:p-6 hover:bg-primary/10 transition-all duration-300 relative group"
-                            >
-                              <motion.div
-                                className="absolute left-0 top-0 bottom-0 w-1 bg-primary opacity-0 group-hover:opacity-100 transition-opacity"
-                                initial={{ scaleY: 0 }}
-                                whileHover={{ scaleY: 1 }}
-                                transition={{ duration: 0.3 }}
-                              />
-                              <div className="flex items-center justify-between gap-2 md:gap-3 lg:gap-4">
-                                <div className="flex items-center gap-2 md:gap-3 lg:gap-4 flex-1 min-w-0">
-                                  <div className="flex items-center justify-center w-6 md:w-8 lg:w-12 flex-shrink-0">
-                                    {getRankIcon(entry.rank)}
-                                  </div>
-
-                                  <div className="flex-1 min-w-0">
-                                    <p className="text-xs md:text-sm lg:text-lg font-bold text-foreground truncate">
-                                      {entry.username}
-                                    </p>
-                                  </div>
-                                </div>
-
-                                <div className="flex items-center gap-2 md:gap-4 lg:gap-6 flex-shrink-0">
-                                  <div className="text-right">
-                                    <p className="text-[9px] md:text-[10px] lg:text-sm text-muted-foreground uppercase tracking-wide">
-                                      Wagered
-                                    </p>
-                                    <p className="text-xs md:text-sm lg:text-xl font-bold text-foreground">
-                                      ${formatWager(entry.wagered)}
-                                    </p>
-                                  </div>
-                                  <div className="text-right min-w-[40px] md:min-w-[50px] lg:min-w-[80px]">
-                                    <p className="text-[9px] md:text-[10px] lg:text-sm text-muted-foreground uppercase tracking-wide">
-                                      Prize
-                                    </p>
-                                    <p className="text-xs md:text-sm lg:text-xl font-bold text-primary">
-                                      {getPrizeAmount(entry.rank)}
-                                    </p>
-                                  </div>
-                                </div>
-                              </div>
-                            </motion.div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-
-                    <Card className="mt-3 md:mt-4 lg:mt-6 bg-primary/10 backdrop-blur-sm border border-primary/30 p-3 md:p-4 lg:p-6 shadow-lg">
-                      <h3 className="text-sm md:text-base lg:text-lg font-bold text-foreground mb-2">How to Join</h3>
-                      <ol className="space-y-1.5 md:space-y-2 text-xs md:text-sm text-muted-foreground">
-                        <li>1. Visit {platform} and create an account</li>
-                        <li>
-                          2. Use code <span className="text-primary font-bold">COPPUS</span> when placing wagers
-                        </li>
-                        <li>3. Watch Coppus live on Kick and participate during the stream</li>
-                        <li>4. Climb the leaderboard and win prizes!</li>
-                      </ol>
-                    </Card>
-                  </div>
-                </motion.div>
-              </TabsContent>
-            </Tabs>
-          </motion.div>
+              <button
+                type="button"
+                onClick={() => setShowRules(true)}
+                className="inline-flex items-center gap-1.5 px-3 md:px-4 py-2 rounded-xl text-xs md:text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
+                style={{ background: "rgba(15,25,40,0.6)", border: "1px solid rgba(62,193,243,0.15)" }}
+              >
+                <Info className="w-3.5 h-3.5 md:w-4 md:h-4" />
+                Rules
+              </button>
+            </div>
+          </div>
         </div>
-      </main>
+      </section>
+
+      {/* LEADERBOARD CONTENT */}
+      <section className="container mx-auto px-3 md:px-4 pb-16 md:pb-20 relative z-10 max-w-3xl">
+        {loading && (
+          <div className="text-center py-12 md:py-16">
+            <div className="w-7 h-7 md:w-8 md:h-8 border-2 border-[#3EC1F3] border-t-transparent rounded-full animate-spin mx-auto mb-3" />
+            <p className="text-muted-foreground text-xs md:text-sm">Loading leaderboard...</p>
+          </div>
+        )}
+
+        {error && !loading && (
+          <div className="text-center py-12 md:py-16">
+            <p className="text-muted-foreground mb-3 text-sm">Failed to load data.</p>
+            <button type="button" onClick={fetchData} className="text-[#3EC1F3] hover:underline text-sm font-medium">Try again</button>
+          </div>
+        )}
+
+        {!loading && !error && entries.length === 0 && (
+          <div className="text-center py-12 md:py-16">
+            <p className="text-muted-foreground text-sm">No data available for this period.</p>
+          </div>
+        )}
+
+        {!loading && !error && top3.length > 0 && (
+          <>
+            {/* ── Top 3 Podium ── */}
+            <div className="grid grid-cols-3 gap-1.5 sm:gap-2 md:gap-4 mt-4 mb-6 md:mb-8 items-end px-1">
+              {podiumOrder.map((entry, i) => {
+                if (!entry) return <div key={i} />
+                const podiumRank = top3.length >= 3 ? [2, 1, 3][i] : entry.rank
+                const isFirst = podiumRank === 1
+                const prizeColor = podiumRank === 1 ? "#FFD54F" : podiumRank === 2 ? "#E8F0F8" : "#FF9F43"
+                const badgeGradient = podiumRank === 1 ? "linear-gradient(135deg, #FFD54F, #F0B429)" : podiumRank === 2 ? "linear-gradient(135deg, #C0C0C0, #9CA3AF)" : "linear-gradient(135deg, #FF9F43, #E67E22)"
+
+                return (
+                  <div
+                    key={entry.rank}
+                    className={`relative rounded-xl md:rounded-2xl text-center flex flex-col items-center ${isFirst ? "px-2 py-3 sm:p-4 md:p-6 -mt-3 md:-mt-4" : "px-2 py-3 sm:p-3 md:p-5"}`}
+                    style={{
+                      background: "rgba(17,28,38,0.95)",
+                      border: isFirst ? "1px solid rgba(255,213,79,0.3)" : "1px solid rgba(62,193,243,0.12)",
+                    }}
+                  >
+                    {/* Rank badge */}
+                    <div
+                      className={`rounded-full flex items-center justify-center font-black mb-2 md:mb-3 ${isFirst ? "w-7 h-7 sm:w-8 sm:h-8 md:w-9 md:h-9 text-xs md:text-sm" : "w-6 h-6 sm:w-7 sm:h-7 text-[10px] md:text-xs"}`}
+                      style={{ background: badgeGradient, color: "#0B1620" }}
+                    >
+                      {podiumRank}
+                    </div>
+
+                    {/* Avatar */}
+                    <div className={`rounded-full overflow-hidden mb-2 ${isFirst ? "w-12 h-12 sm:w-14 sm:h-14 md:w-16 md:h-16" : "w-10 h-10 sm:w-12 sm:h-12 md:w-14 md:h-14"}`}>
+                      <Image src="/images/onzki-logo.webp" alt="" width={64} height={64} className="w-full h-full object-cover" unoptimized />
+                    </div>
+
+                    {/* Name */}
+                    <p className={`font-bold text-foreground truncate w-full mb-1.5 md:mb-2 ${isFirst ? "text-xs sm:text-sm md:text-base" : "text-[10px] sm:text-xs md:text-sm"}`}>
+                      {entry.username}
+                    </p>
+
+                    {/* Wagered */}
+                    <p className="text-[8px] sm:text-[9px] md:text-[10px] text-muted-foreground/50 uppercase tracking-wider">Wagered</p>
+                    <p className={`font-semibold text-muted-foreground mb-2 md:mb-3 ${isFirst ? "text-[10px] sm:text-xs md:text-sm" : "text-[9px] sm:text-[10px] md:text-xs"}`}>
+                      {formatWager(entry.wagered)}
+                    </p>
+
+                    {/* Prize */}
+                    <p className="text-[8px] sm:text-[9px] md:text-[10px] text-muted-foreground/50 uppercase tracking-wider">Prize</p>
+                    <span className={`font-black ${isFirst ? "text-base sm:text-lg md:text-2xl" : "text-sm sm:text-base md:text-xl"}`} style={{ color: prizeColor }}>
+                      {formatMoney(entry.prize)}
+                    </span>
+                  </div>
+                )
+              })}
+            </div>
+
+            {/* ── Ranks 4+ Table ── */}
+            {rest.length > 0 && (
+              <div className="rounded-xl md:rounded-2xl overflow-hidden" style={{ background: "rgba(17,28,38,0.9)", border: "1px solid rgba(62,193,243,0.1)" }}>
+                {/* Header - desktop only */}
+                <div className="hidden md:grid grid-cols-[60px_1fr_1fr_100px] px-4 py-3 text-xs text-muted-foreground/60 uppercase tracking-wider font-medium" style={{ borderBottom: "1px solid rgba(62,193,243,0.08)" }}>
+                  <span>Rank</span>
+                  <span>Player</span>
+                  <span className="text-right">Wagered</span>
+                  <span className="text-right">Prize</span>
+                </div>
+                {rest.map((entry) => (
+                  <div
+                    key={entry.rank}
+                    className="grid grid-cols-[32px_1fr_auto] md:grid-cols-[60px_1fr_1fr_100px] px-2.5 md:px-4 py-2.5 md:py-3 items-center gap-2 md:gap-0"
+                    style={{ borderBottom: "1px solid rgba(62,193,243,0.05)" }}
+                  >
+                    <span className="text-xs md:text-sm font-semibold text-muted-foreground/70 tabular-nums">{entry.rank}</span>
+                    <div className="flex items-center gap-2 min-w-0">
+                      <div className="w-6 h-6 md:w-7 md:h-7 rounded-full overflow-hidden flex-shrink-0">
+                        <Image src="/images/onzki-logo.webp" alt="" width={28} height={28} className="w-full h-full object-cover" unoptimized />
+                      </div>
+                      <span className="font-medium text-foreground text-xs md:text-sm truncate">{entry.username}</span>
+                    </div>
+                    <div className="flex flex-col items-end gap-0.5 md:contents text-right">
+                      <span className="text-[10px] md:text-sm text-muted-foreground tabular-nums">{formatWager(entry.wagered)}</span>
+                      <span className="text-xs md:text-sm font-semibold text-[#4ADE80] tabular-nums">{entry.prize > 0 ? formatMoney(entry.prize) : "--"}</span>
+                    </div>
+                  </div>
+                ))}
+
+                {/* Show More */}
+                {hasMore && !showAll && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAll(true)}
+                    className="w-full py-2.5 md:py-3 text-xs md:text-sm font-medium text-muted-foreground hover:text-foreground flex items-center justify-center gap-2 transition-colors"
+                    style={{ borderTop: "1px solid rgba(62,193,243,0.08)" }}
+                  >
+                    Show More
+                    <ChevronDown className="w-3.5 h-3.5 md:w-4 md:h-4" />
+                  </button>
+                )}
+              </div>
+            )}
+          </>
+        )}
+
+        {/* Join CTA */}
+        {!loading && (
+          <div className="mt-8 md:mt-10 text-center">
+            <a
+              href="https://stake.com/?c=onzki"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="lb-cta-btn inline-flex items-center gap-2 px-5 md:px-8 py-2.5 md:py-3 rounded-xl font-bold text-[#0B1620] text-xs md:text-base transition-all hover:scale-105"
+            >
+              Join the Leaderboard
+              <ChevronRight className="w-3.5 h-3.5 md:w-4 md:h-4" />
+            </a>
+            <button type="button" onClick={copyCode} className="flex items-center gap-2 mx-auto mt-3 md:mt-4 px-3 md:px-4 py-1.5 md:py-2 rounded-lg text-xs md:text-sm text-muted-foreground hover:text-foreground transition-colors">
+              <span>Code:</span>
+              <span className="font-bold text-foreground tracking-wider">ONZKI</span>
+              {copied ? <Check className="w-3 h-3 md:w-3.5 md:h-3.5 text-green-400" /> : <Copy className="w-3 h-3 md:w-3.5 md:h-3.5" />}
+            </button>
+          </div>
+        )}
+      </section>
 
       <Footer />
-    </>
+      <RulesModal isOpen={showRules} onClose={() => setShowRules(false)} />
+    </main>
   )
 }
