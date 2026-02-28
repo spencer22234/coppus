@@ -1,24 +1,40 @@
 "use client"
 
-import type React from "react"
+import React from "react"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
-import { motion } from "framer-motion"
+import { Eye, EyeOff, Lock, Key } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { AnimatedBackground } from "@/components/animated-background"
-import { Lock, User, Key } from "lucide-react"
 
-export default function AdminLoginPage() {
-  const [username, setUsername] = useState("")
+export default function AdminPage() {
+  const [isAuthenticated, setIsAuthenticated] = useState(false)
+  const [isLoading, setIsLoading] = useState(true)
   const [password, setPassword] = useState("")
   const [secretPhrase, setSecretPhrase] = useState("")
+  const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState("")
-  const [isLoading, setIsLoading] = useState(false)
   const router = useRouter()
+
+  // Check if already authenticated
+  useEffect(() => {
+    const checkAuth = async () => {
+      try {
+        const res = await fetch("/api/admin/check-auth")
+        const data = await res.json()
+        if (data.authenticated) {
+          setIsAuthenticated(true)
+        }
+      } catch {
+        // Not authenticated
+      } finally {
+        setIsLoading(false)
+      }
+    }
+    checkAuth()
+  }, [])
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -26,122 +42,117 @@ export default function AdminLoginPage() {
     setIsLoading(true)
 
     try {
-      const response = await fetch("/api/admin/login", {
+      const res = await fetch("/api/admin/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username, password, secretPhrase }),
+        body: JSON.stringify({ password, secretPhrase }),
       })
 
-      const data = await response.json()
+      const data = await res.json()
 
       if (data.success) {
-        router.push("/admin/dashboard")
+        setIsAuthenticated(true)
+        router.refresh()
       } else {
-        setError(data.error || "Invalid credentials")
+        setError("Invalid credentials. Access denied.")
       }
-    } catch (err) {
+    } catch {
       setError("An error occurred. Please try again.")
     } finally {
       setIsLoading(false)
     }
   }
 
-  return (
-    <>
-      <AnimatedBackground />
-      <div className="min-h-screen flex items-center justify-center p-4">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6 }}
-          className="w-full max-w-md"
-        >
-          <Card className="bg-black/80 backdrop-blur-md border-2 border-primary/30">
-            <CardHeader className="space-y-1 text-center">
-              <div className="flex justify-center mb-4">
-                <div className="p-3 rounded-full bg-primary/20 border-2 border-primary/50">
-                  <Lock className="h-8 w-8 text-primary" />
-                </div>
-              </div>
-              <CardTitle className="text-2xl md:text-3xl font-black text-foreground">Admin Panel</CardTitle>
-              <CardDescription className="text-muted-foreground">
-                Enter your credentials to access the admin dashboard
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <form onSubmit={handleLogin} className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="username" className="text-foreground">
-                    Username
-                  </Label>
-                  <div className="relative">
-                    <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                    <Input
-                      id="username"
-                      type="text"
-                      placeholder="Enter username"
-                      value={username}
-                      onChange={(e) => setUsername(e.target.value)}
-                      className="pl-10 bg-black/50 border-primary/30 focus:border-primary"
-                      required
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="password" className="text-foreground">
-                    Password
-                  </Label>
-                  <div className="relative">
-                    <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                    <Input
-                      id="password"
-                      type="password"
-                      placeholder="Enter password"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      className="pl-10 bg-black/50 border-primary/30 focus:border-primary"
-                      required
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="secretPhrase" className="text-foreground">
-                    Secret Phrase
-                  </Label>
-                  <div className="relative">
-                    <Key className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                    <Input
-                      id="secretPhrase"
-                      type="text"
-                      placeholder="Enter secret phrase"
-                      value={secretPhrase}
-                      onChange={(e) => setSecretPhrase(e.target.value)}
-                      className="pl-10 bg-black/50 border-primary/30 focus:border-primary"
-                      required
-                    />
-                  </div>
-                </div>
-
-                {error && (
-                  <div className="p-3 rounded-lg bg-red-500/20 border border-red-500/50">
-                    <p className="text-sm text-red-500">{error}</p>
-                  </div>
-                )}
-
-                <Button
-                  type="submit"
-                  className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-bold"
-                  disabled={isLoading}
-                >
-                  {isLoading ? "Logging in..." : "Login"}
-                </Button>
-              </form>
-            </CardContent>
-          </Card>
-        </motion.div>
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="animate-pulse text-muted-foreground">Loading...</div>
       </div>
-    </>
+    )
+  }
+
+  if (isAuthenticated) {
+    // Redirect to admin dashboard
+    router.push("/admin/dashboard")
+    return null
+  }
+
+  return (
+    <div className="min-h-screen bg-background flex items-center justify-center p-4">
+      <div className="w-full max-w-md">
+        <div className="bg-card border border-border rounded-2xl p-8 shadow-xl">
+          <div className="flex items-center justify-center mb-6">
+            <div className="w-16 h-16 rounded-full bg-accent-blue/10 flex items-center justify-center">
+              <Lock className="w-8 h-8 text-accent-blue" />
+            </div>
+          </div>
+          
+          <h1 className="text-2xl font-bold text-center text-foreground mb-2">Admin Access</h1>
+          <p className="text-sm text-muted-foreground text-center mb-8">
+            Enter your credentials to access the admin panel.
+          </p>
+
+          <form onSubmit={handleLogin} className="space-y-6">
+            <div className="space-y-2">
+              <Label htmlFor="password" className="text-foreground">Password</Label>
+              <div className="relative">
+                <Key className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                <Input
+                  id="password"
+                  type={showPassword ? "text" : "password"}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Enter password"
+                  className="pl-10 pr-10 bg-input border-border text-foreground"
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="secretPhrase" className="text-foreground">Secret Phrase</Label>
+              <div className="relative">
+                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                <Input
+                  id="secretPhrase"
+                  type="password"
+                  value={secretPhrase}
+                  onChange={(e) => setSecretPhrase(e.target.value)}
+                  placeholder="Enter secret phrase"
+                  className="pl-10 bg-input border-border text-foreground"
+                  required
+                />
+              </div>
+            </div>
+
+            {error && (
+              <div className="p-3 rounded-lg bg-destructive/10 border border-destructive/20">
+                <p className="text-sm text-destructive">{error}</p>
+              </div>
+            )}
+
+            <button
+              type="submit"
+              className="w-full h-12 rounded-xl font-bold text-base transition-all disabled:opacity-50"
+              disabled={isLoading}
+              style={{
+                background: "linear-gradient(180deg, #3EC1F3 0%, #2BA9E0 100%)",
+                color: "#0B1620",
+                boxShadow: "0 4px 0 0 #1E8AB8, 0 6px 12px rgba(62,193,243,0.3)"
+              }}
+            >
+              {isLoading ? "Verifying..." : "Access Admin Panel"}
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
   )
 }

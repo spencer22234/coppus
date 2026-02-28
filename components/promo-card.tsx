@@ -1,133 +1,82 @@
-"use client"
+import Image from "next/image"
 
-import { motion } from "framer-motion"
-import { Button } from "@/components/ui/button"
-import { Card } from "@/components/ui/card"
-import { Check, Copy } from "lucide-react"
-import { useState } from "react"
-
-interface PromoCardProps {
-  platform: "shock" | "packdraw" | "packrush" | "upgrader" | "csgowin"
-}
-
-export function PromoCard({ platform }: PromoCardProps) {
-  const [copied, setCopied] = useState(false)
-
-  const handleCopy = () => {
-    navigator.clipboard.writeText("COPPUS")
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
-  }
-
-  const config = {
-    shock: {
-      logo: "/images/shock-logo.png",
-      name: "SHOCK.COM",
-      url: "https://www.shock.com/?r=coppus",
-      benefits: ["Wager Tips", "Double your first deposit up to $1,500", "Leaderboards"],
-    },
-    packdraw: {
-      logo: "/images/image-removebg-preview-20-202026-01.png",
-      name: "PACKDRAW",
-      url: "http://packdraw.com/?ref=coppus",
-      benefits: ["Exclusive Unboxing Rewards", "Special Case Drops", "Leaderboard Prizes"],
-    },
-    packrush: {
-      logo: "/images/packrush-logo.png",
-      name: "PACKRUSH",
-      url: "https://www.packrush.com/?ref=coppus",
-      benefits: ["Exclusive Unboxing Rewards", "Special Case Drops", "$1,000 Leaderboard Prizes"],
-    },
-    upgrader: {
-      logo: "/images/upgrader-logo.png",
-      name: "UPGRADER",
-      url: "https://upgrader.com/r/COPPUS",
-      benefits: ["Exclusive Upgrades", "Case Battles", "$1,000 Leaderboard Prizes"],
-    },
-    csgowin: {
-      logo: "/images/image.png",
-      name: "CSGOWIN",
-      url: "https://csgowin.com/r/coppus",
-      benefits: ["Compete for Coin Prizes", "Exclusive Bonuses", "Join the Leaderboard"],
-    },
-  }
-
-  const currentConfig = config[platform]
-
+export function PromoCard() {
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.6, delay: 0.4 }}
-      className="w-full max-w-md mx-auto"
-    >
-      <Card className="bg-black/90 backdrop-blur-sm border border-primary/40 p-4 md:p-6 lg:p-8 space-y-4 md:space-y-5 lg:space-y-6 shadow-lg shadow-primary/10">
-        {/* Header */}
-        <div className="text-center space-y-2 md:space-y-3">
-          <h3 className="text-2xl md:text-3xl font-black text-primary">BONUSES</h3>
-          <p className="text-xs md:text-sm lg:text-base font-bold text-foreground/80 uppercase tracking-wide">
-            USE MY CODES FOR INSTANT BONUSES!
-          </p>
-          <div className="flex items-center justify-center gap-2 md:gap-3 py-2 md:py-3 border-y border-primary/30">
-            <img
-              src={currentConfig.logo || "/placeholder.svg"}
-              alt={currentConfig.name}
-              className="h-6 w-6 md:h-8 md:w-8 object-contain"
-            />
-            <span className="text-lg md:text-xl font-bold text-primary">{currentConfig.name}</span>
-          </div>
+    <div className="relative w-full max-w-md mx-auto overflow-hidden rounded-2xl bg-gradient-to-b from-[#1a1f2e] to-[#0f1219] border border-cyan-500/20">
+      {/* Background pattern - subtle casino chips */}
+      <div className="absolute inset-0 opacity-10">
+        <div className="absolute top-4 left-4 w-12 h-12 rounded-full border-2 border-cyan-400/30" />
+        <div className="absolute top-20 right-8 w-8 h-8 rounded-full border-2 border-cyan-400/20" />
+        <div className="absolute bottom-32 left-8 w-10 h-10 rounded-full border-2 border-cyan-400/25" />
+        <div className="absolute bottom-48 right-4 w-6 h-6 rounded-full border-2 border-cyan-400/20" />
+      </div>
+
+      {/* Floating coins */}
+      <div className="absolute top-6 left-6 w-10 h-10 rounded-full bg-gradient-to-br from-yellow-400 to-yellow-600 flex items-center justify-center text-yellow-900 font-bold text-lg shadow-lg">
+        $
+      </div>
+      <div className="absolute top-16 right-6 w-8 h-8 rounded-full bg-gradient-to-br from-yellow-400 to-yellow-600 flex items-center justify-center text-yellow-900 font-bold text-sm shadow-lg opacity-80">
+        $
+      </div>
+      <div className="absolute bottom-40 left-4 w-9 h-9 rounded-full bg-gradient-to-br from-yellow-400 to-yellow-600 flex items-center justify-center text-yellow-900 font-bold shadow-lg opacity-90">
+        $
+      </div>
+      <div className="absolute bottom-52 right-8 w-7 h-7 rounded-full bg-gradient-to-br from-yellow-400 to-yellow-600 flex items-center justify-center text-yellow-900 font-bold text-xs shadow-lg opacity-70">
+        $
+      </div>
+
+      {/* Content */}
+      <div className="relative z-10 px-8 pt-12 pb-0 text-center">
+        {/* Roulo logo and name */}
+        <div className="flex items-center justify-center gap-2 mb-8">
+          <Image
+            src="/images/roulo-logo.png"
+            alt="Roulo"
+            width={32}
+            height={32}
+            className="w-8 h-8 object-contain"
+            unoptimized
+          />
+          <span className="text-cyan-400 font-bold text-xl tracking-wide">ROULO.GG</span>
         </div>
 
-        {/* Benefits */}
-        <div className="space-y-2 md:space-y-3">
-          {currentConfig.benefits.map((benefit, index) => (
-            <div
-              key={index}
-              className="flex items-center gap-2 md:gap-3 p-2 md:p-3 bg-primary/10 rounded-lg border border-primary/20"
-            >
-              <div className="flex-shrink-0 w-5 h-5 md:w-6 md:h-6 rounded-full bg-primary/20 flex items-center justify-center">
-                <Check className="h-3 w-3 md:h-4 md:w-4 text-primary" />
-              </div>
-              <span className="text-foreground font-semibold text-xs md:text-sm">{benefit}</span>
-            </div>
+        {/* Main percentage */}
+        <div
+          className="text-8xl font-black text-white leading-none mb-2"
+          style={{ textShadow: "4px 4px 0 rgba(0,0,0,0.3)" }}
+        >
+          100%
+        </div>
+
+        {/* Deposit match text */}
+        <div className="text-2xl font-bold text-gray-400 tracking-wider mb-1">DEPOSIT MATCH</div>
+        <div className="text-3xl font-bold text-white tracking-wide mb-6">UP TO $1000</div>
+
+        {/* Card suits */}
+        <div className="flex items-center justify-center gap-2 mb-8">
+          {["♠", "♣", "♦", "♥", "♠", "♣", "♦", "♥"].map((suit, i) => (
+            <span key={i} className={`text-2xl ${suit === "♥" || suit === "♦" ? "text-cyan-400" : "text-cyan-400"}`}>
+              {suit}
+            </span>
           ))}
         </div>
 
-        {/* Code Section */}
-        <div className="space-y-2 md:space-y-3">
-          <p className="text-center text-xs md:text-sm font-bold text-primary uppercase tracking-wide">Code</p>
-          <button
-            onClick={handleCopy}
-            className="w-full p-3 md:p-4 bg-black/50 border-2 border-dashed border-primary/50 rounded-lg hover:border-primary transition-all group relative overflow-hidden"
-          >
-            <div className="absolute inset-0 bg-primary/5 opacity-0 group-hover:opacity-100 transition-opacity" />
-            <div className="relative flex items-center justify-center gap-2">
-              <span className="text-xl md:text-2xl font-black text-foreground tracking-wider">COPPUS</span>
-              {copied ? (
-                <Check className="h-4 w-4 md:h-5 md:w-5 text-green-500" />
-              ) : (
-                <Copy className="h-4 w-4 md:h-5 md:w-5 text-muted-foreground group-hover:text-primary transition-colors" />
-              )}
+        {/* Use code section */}
+        <div className="relative">
+          <div className="flex items-center justify-center gap-4 mb-4">
+            <div className="h-px w-12 bg-cyan-400/50" />
+            <span className="text-cyan-400 font-semibold text-sm tracking-widest italic">USE CODE</span>
+            <div className="h-px w-12 bg-cyan-400/50" />
+          </div>
+
+          {/* Code banner */}
+          <div className="relative -mx-8 py-5 bg-gradient-to-r from-cyan-400 via-cyan-300 to-cyan-400 transform -skew-y-2">
+            <div className="transform skew-y-2">
+              <span className="text-4xl font-black text-[#0f1219] tracking-wider">ONZKI</span>
             </div>
-          </button>
+          </div>
         </div>
-
-        {/* CTA Button */}
-        <Button
-          asChild
-          size="lg"
-          className="w-full bg-primary hover:bg-primary/90 text-black font-black text-base md:text-lg py-5 md:py-6 shadow-md hover:shadow-lg transition-all rounded-lg"
-        >
-          <a href={currentConfig.url} target="_blank" rel="noopener noreferrer">
-            CLAIM BONUS
-          </a>
-        </Button>
-
-        {/* Subtitle */}
-        <p className="text-center text-[10px] md:text-xs text-muted-foreground uppercase tracking-wide">
-          Use my codes for instant bonuses!
-        </p>
-      </Card>
-    </motion.div>
+      </div>
+    </div>
   )
 }

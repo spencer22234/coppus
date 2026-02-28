@@ -1,46 +1,25 @@
 import type React from "react"
-import type { Metadata } from "next"
-import { Poppins } from "next/font/google"
+import type { Metadata, Viewport } from "next"
+import { Geist, Geist_Mono } from "next/font/google"
 import { Analytics } from "@vercel/analytics/next"
 import "./globals.css"
-import { LoadingScreen } from "@/components/loading-screen"
 
-const poppins = Poppins({
-  subsets: ["latin"],
-  weight: ["300", "400", "500", "600", "700", "800", "900"],
-  variable: "--font-poppins",
-})
+const _geist = Geist({ subsets: ["latin"] })
+const _geistMono = Geist_Mono({ subsets: ["latin"] })
 
 export const metadata: Metadata = {
-  title: "Coppus — The Degen Gambler",
-  description: "$2,000 Leaderboard | Watch Live on Kick | Use code COPPUS on Shock.com",
-  generator: "v0.app",
+  title: "Onzki | #1 Stake Rewards",
+  description:
+    "World's #1 Stake.com Rewards | Exclusive Casino Bonuses | Monthly Leaderboards",
+  generator: "",
   icons: {
-    icon: "/favicon.png",
-    apple: "/favicon.png",
+    icon: "/images/onzki-logo.webp",
+    apple: "/images/onzki-logo.webp",
   },
-  openGraph: {
-    title: "Coppus — The Degen Gambler",
-    description: "$2,000 Leaderboard | Watch Live on Kick | Use code COPPUS on Shock.com",
-    url: "https://coppus.com",
-    siteName: "Coppus",
-    images: [
-      {
-        url: "/og-image.png",
-        width: 1200,
-        height: 630,
-        alt: "Coppus - The Degen Gambler",
-      },
-    ],
-    locale: "en_US",
-    type: "website",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Coppus — The Degen Gambler",
-    description: "$2,000 Leaderboard | Watch Live on Kick",
-    images: ["/og-image.png"],
-  },
+}
+
+export const viewport: Viewport = {
+  themeColor: "#0B1620",
 }
 
 export default function RootLayout({
@@ -50,11 +29,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <head>
-        <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5" />
-      </head>
-      <body className={`${poppins.variable} font-sans antialiased`}>
-        <LoadingScreen />
+      <body className={`font-sans antialiased`}>
         {children}
         <Analytics />
       </body>
